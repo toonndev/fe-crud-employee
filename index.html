@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Employee</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f0f2f5; }
+
+    .navbar {
+      background: linear-gradient(135deg, #1a56db, #3b82f6);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      padding: 12px 20px;
+    }
+    .navbar-brand { font-size: 1.1rem; font-weight: 600; letter-spacing: .3px; }
+
+    .card-table {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+      padding: 20px;
+    }
+
+    .table thead th {
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      border-bottom: 2px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    .table td { vertical-align: middle; font-size: 0.9rem; color: #374151; }
+    .table tbody tr:hover td { background: #f8fafc; }
+
+    .badge-position {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    .btn-add {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      border: none;
+      color: #fff;
+      font-weight: 500;
+      padding: 8px 18px;
+      border-radius: 8px;
+    }
+    .btn-add:hover { opacity: .9; color: #fff; }
+
+    .search-bar input, .search-bar select {
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 0.875rem;
+    }
+    .search-bar input:focus, .search-bar select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+
+    .modal-header { background: #f8fafc; border-bottom: 1px solid #e5e7eb; }
+    .modal-title { font-size: 1rem; font-weight: 600; color: #1e293b; }
+    .modal-content { border-radius: 12px; border: none; box-shadow: 0 10px 40px rgba(0,0,0,0.15); }
+    .form-label { font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    .form-control, .form-select { border-radius: 8px; font-size: 0.875rem; border-color: #d1d5db; }
+    .form-control:focus, .form-select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+
+    .page-btn {
+      border-radius: 8px;
+      font-size: 0.82rem;
+      padding: 5px 14px;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark mb-4">
+  <span class="navbar-brand">ระบบจัดการพนักงาน</span>
+</nav>
+
+<div class="container pb-5">
+
+  <div class="card-table">
+    <!-- search + add -->
+    <div class="d-flex flex-wrap gap-2 mb-3 search-bar align-items-center">
+      <input type="text" id="searchInput" class="form-control" placeholder="🔍 ค้นหาชื่อ / ตำแหน่ง" style="max-width:220px" oninput="debounceLoad()">
+      <input type="text" id="depNoInput" class="form-control" placeholder="DepNo" style="max-width:90px" oninput="debounceLoad()">
+      <select id="sortBy" class="form-select" style="max-width:130px" onchange="loadData()">
+        <option value="EmpNum">Sort: EmpNum</option>
+        <option value="EmpName">Sort: ชื่อ</option>
+        <option value="Salary">Sort: เงินเดือน</option>
+        <option value="HireDate">Sort: วันเริ่มงาน</option>
+        <option value="Position">Sort: ตำแหน่ง</option>
+      </select>
+      <select id="sortType" class="form-select" style="max-width:85px" onchange="loadData()">
+        <option value="ASC">ASC</option>
+        <option value="DESC">DESC</option>
+      </select>
+      <select id="pageLimit" class="form-select" style="max-width:100px" onchange="page=1;loadData()">
+        <option value="10">10 / หน้า</option>
+        <option value="25">25 / หน้า</option>
+        <option value="50">50 / หน้า</option>
+      </select>
+      <button class="btn btn-add ms-auto" onclick="openAdd()">+ เพิ่มพนักงาน</button>
+    </div>
+
+    <!-- table -->
+    <div class="table-responsive">
+      <table class="table table-hover mb-2">
+        <thead>
+          <tr>
+            <th>รหัส</th>
+            <th>ชื่อพนักงาน</th>
+            <th>ตำแหน่ง</th>
+            <th>แผนก</th>
+            <th>เงินเดือน</th>
+            <th>วันเริ่มงาน</th>
+            <th>HeadNo</th>
+            <th style="width:140px"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="8" class="text-center text-muted py-4">กำลังโหลด...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- pagination -->
+    <div class="d-flex align-items-center gap-2 mt-2">
+      <button class="btn btn-outline-secondary page-btn" id="btnPrev" onclick="prevPage()">← ก่อนหน้า</button>
+      <span id="pageInfo" class="text-muted small">หน้า 1</span>
+      <button class="btn btn-outline-secondary page-btn" id="btnNext" onclick="nextPage()">ถัดไป →</button>
+      <span id="totalInfo" class="text-muted small ms-2"></span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal form -->
+<div class="modal fade" id="formModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">เพิ่มพนักงาน</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editId">
+        <div class="mb-2">
+          <label class="form-label">รหัสพนักงาน *</label>
+          <input type="text" id="fEmpNum" class="form-control" maxlength="10">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">ชื่อพนักงาน *</label>
+          <input type="text" id="fEmpName" class="form-control" maxlength="100">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">ตำแหน่ง *</label>
+          <select id="fPosition" class="form-select">
+            <option value="">-- เลือกตำแหน่ง --</option>
+            <option>Managing Director</option>
+            <option>Manager</option>
+            <option>Supervisor</option>
+            <option>Clerk</option>
+            <option>Salesman</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">วันเริ่มงาน *</label>
+          <input type="date" id="fHireDate" class="form-control">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">เงินเดือน *</label>
+          <input type="number" id="fSalary" class="form-control" min="0">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">DepNo</label>
+          <input type="text" id="fDepNo" class="form-control" maxlength="10">
+        </div>
+        <div class="mb-2">
+          <label class="form-label">HeadNo</label>
+          <input type="text" id="fHeadNo" class="form-control" maxlength="10">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="submitForm()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal detail -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">รายละเอียด</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const BASE = 'https://nest-employee-crud-production.up.railway.app'
+let page = 1
+let totalPages = 1
+let timer
+
+function debounceLoad() {
+  clearTimeout(timer)
+  timer = setTimeout(() => { page = 1; loadData() }, 400)
+}
+
+async function loadData() {
+  const search = document.getElementById('searchInput').value.trim()
+  const depNo  = document.getElementById('depNoInput').value.trim()
+  const sortBy = document.getElementById('sortBy').value
+  const sortType = document.getElementById('sortType').value
+
+  const pageLimit = parseInt(document.getElementById('pageLimit').value)
+  let url = `${BASE}/employees?page=${page}&pageLimit=${pageLimit}&sortBy=${sortBy}&sortType=${sortType}`
+  if (search) url += `&search=${encodeURIComponent(search)}`
+  if (depNo)  url += `&DepNo=${encodeURIComponent(depNo)}`
+
+  try {
+    const res = await fetch(url)
+    const data = await res.json()
+
+    // Content-Range: 1-10/16  →  total = 16
+    const cr = res.headers.get('Content-Range') || ''
+    const match = cr.match(/\d+-\d+\/(\d+)/)
+
+    if (match) {
+      const total = parseInt(match[1])
+      totalPages = Math.max(1, Math.ceil(total / pageLimit))
+      document.getElementById('totalInfo').textContent = `ทั้งหมด ${total} รายการ`
+    } else {
+      // header ถูกบล็อก CORS → ดูจากจำนวนที่ได้กลับมา
+      if (data.length < pageLimit) {
+        totalPages = page  // หน้านี้คือหน้าสุดท้าย
+      } else {
+        totalPages = page + 1  // ยังมีหน้าถัดไป
+      }
+      document.getElementById('totalInfo').textContent = ''
+    }
+    document.getElementById('pageInfo').textContent = `หน้า ${page} / ${totalPages}`
+    document.getElementById('btnPrev').disabled = page <= 1
+    document.getElementById('btnNext').disabled = page >= totalPages
+
+    if (!data.length) {
+      document.getElementById('tbody').innerHTML = '<tr><td colspan="8" class="text-center text-muted">ไม่พบข้อมูล</td></tr>'
+      return
+    }
+
+    const posColor = {
+      'Managing Director': 'danger',
+      'Manager': 'primary',
+      'Supervisor': 'info',
+      'Clerk': 'secondary',
+      'Salesman': 'success'
+    }
+    document.getElementById('tbody').innerHTML = data.map(e => `
+      <tr>
+        <td>${e.EmpNum ?? ''}</td>
+        <td>${e.EmpName ?? ''}</td>
+        <td><span class="badge bg-${posColor[e.Position] ?? 'secondary'} badge-position">${e.Position ?? '-'}</span></td>
+        <td>${e.DepNo ?? '-'}</td>
+        <td>${e.Salary != null ? Number(e.Salary).toLocaleString() + ' ฿' : '-'}</td>
+        <td>${e.HireDate ? e.HireDate.slice(0,10) : '-'}</td>
+        <td>${e.HeadNo ?? '-'}</td>
+        <td>
+          <button class="btn btn-outline-info btn-sm" onclick="viewDetail('${e.id}')">ดู</button>
+          <button class="btn btn-outline-warning btn-sm" onclick="openEdit('${e.id}')">แก้ไข</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="delEmployee('${e.id}', '${e.EmpName}')">ลบ</button>
+        </td>
+      </tr>
+    `).join('')
+  } catch(err) {
+    document.getElementById('tbody').innerHTML = `<tr><td colspan="8" class="text-center text-danger">โหลดไม่สำเร็จ: ${err.message}</td></tr>`
+  }
+}
+
+function prevPage() { if (page > 1) { page--; loadData() } }
+function nextPage() { if (page < totalPages) { page++; loadData() } }
+
+// view detail
+async function viewDetail(id) {
+  const res = await fetch(`${BASE}/employees/${id}`)
+  const e = await res.json()
+  document.getElementById('detailBody').innerHTML = `
+    <table class="table table-sm table-bordered mb-0">
+      <tr><th>UUID</th><td>${e.id}</td></tr>
+      <tr><th>EmpNum</th><td>${e.EmpNum}</td></tr>
+      <tr><th>ชื่อ</th><td>${e.EmpName}</td></tr>
+      <tr><th>ตำแหน่ง</th><td>${e.Position}</td></tr>
+      <tr><th>DepNo</th><td>${e.DepNo ?? '-'}</td></tr>
+      <tr><th>เงินเดือน</th><td>${e.Salary != null ? Number(e.Salary).toLocaleString() : '-'}</td></tr>
+      <tr><th>วันเริ่มงาน</th><td>${e.HireDate ? e.HireDate.slice(0,10) : '-'}</td></tr>
+      <tr><th>HeadNo</th><td>${e.HeadNo ?? '-'}</td></tr>
+    </table>
+  `
+  new bootstrap.Modal(document.getElementById('detailModal')).show()
+}
+
+// open add
+function openAdd() {
+  document.getElementById('editId').value = ''
+  document.getElementById('modalTitle').textContent = 'เพิ่มพนักงาน'
+  document.getElementById('fEmpNum').value = ''
+  document.getElementById('fEmpNum').disabled = false
+  document.getElementById('fEmpName').value = ''
+  document.getElementById('fPosition').value = ''
+  document.getElementById('fHireDate').value = ''
+  document.getElementById('fSalary').value = ''
+  document.getElementById('fDepNo').value = ''
+  document.getElementById('fHeadNo').value = ''
+  new bootstrap.Modal(document.getElementById('formModal')).show()
+}
+
+// open edit
+async function openEdit(id) {
+  const res = await fetch(`${BASE}/employees/${id}`)
+  const e = await res.json()
+  document.getElementById('editId').value = e.id
+  document.getElementById('modalTitle').textContent = 'แก้ไขพนักงาน'
+  document.getElementById('fEmpNum').value = e.EmpNum ?? ''
+  document.getElementById('fEmpNum').disabled = true
+  document.getElementById('fEmpName').value = e.EmpName ?? ''
+  document.getElementById('fPosition').value = e.Position ?? ''
+  document.getElementById('fHireDate').value = e.HireDate ? e.HireDate.slice(0,10) : ''
+  document.getElementById('fSalary').value = e.Salary ?? ''
+  document.getElementById('fDepNo').value = e.DepNo ?? ''
+  document.getElementById('fHeadNo').value = e.HeadNo ?? ''
+  new bootstrap.Modal(document.getElementById('formModal')).show()
+}
+
+// submit
+async function submitForm() {
+  const id       = document.getElementById('editId').value
+  const empNum   = document.getElementById('fEmpNum').value.trim()
+  const empName  = document.getElementById('fEmpName').value.trim()
+  const position = document.getElementById('fPosition').value
+  const hireDate = document.getElementById('fHireDate').value
+  const salary   = document.getElementById('fSalary').value
+  const depNo    = document.getElementById('fDepNo').value.trim()
+  const headNo   = document.getElementById('fHeadNo').value.trim()
+
+  if (!id && !empNum) { alert('คุณยังไม่ได้กรอกรหัสพนักงาน'); return }
+  if (!empName)       { alert('คุณยังไม่ได้กรอกชื่อพนักงาน'); return }
+  if (!position)      { alert('คุณยังไม่ได้เลือกตำแหน่ง'); return }
+  if (!hireDate)      { alert('คุณยังไม่ได้กรอกวันเริ่มงาน'); return }
+  if (!salary)        { alert('กรุณากรอกเงินเดือน'); return }
+
+  const body = { EmpName: empName, Position: position, HireDate: hireDate, Salary: Number(salary) }
+  if (depNo)  body.DepNo  = depNo
+  if (headNo) body.HeadNo = headNo
+  if (!id)    body.EmpNum = empNum
+
+  const res = await fetch(`${BASE}/employees${id ? '/'+id : ''}`, {
+    method: id ? 'PATCH' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+
+  if (res.status === 400) {
+    const err = await res.json()
+    alert(err.description || 'ข้อมูลไม่ถูกต้อง')
+    return
+  }
+  if (res.status === 409) {
+    alert('รหัสพนักงานนี้มีอยู่แล้ว')
+    return
+  }
+  if (!res.ok) {
+    alert('เกิดข้อผิดพลาด: ' + res.status)
+    return
+  }
+
+  bootstrap.Modal.getInstance(document.getElementById('formModal')).hide()
+  loadData()
+}
+
+// delete
+async function delEmployee(id, name) {
+  if (!confirm('ลบพนักงาน "' + name + '" ?')) return
+  const res = await fetch(`${BASE}/employees/${id}`, { method: 'DELETE' })
+  if (!res.ok) { alert('ลบไม่สำเร็จ'); return }
+  loadData()
+}
+
+loadData()
+</script>
+</body>
+</html>
